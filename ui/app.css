@@ -1,0 +1,40 @@
+[data-testid="stAppViewContainer"],[data-testid="stApp"]{background:radial-gradient(ellipse at 80% 0,#14122c,transparent 52%),#080b14}
+[data-testid="stApp"] :is(p,h1,h2,h3,label,input,textarea,button,[data-baseweb="select"] div,[data-testid="stMetricValue"]){font-family:Manrope,sans-serif}
+[data-testid="stHeader"]{background:transparent;height:2.7rem}
+[data-testid="stMainBlockContainer"]{max-width:1410px;padding:2.2rem 3.6% 5rem}
+[data-testid="stSidebar"]{border-right:1px solid #20293b}
+[data-testid="stSidebarUserContent"]{padding-top:0.3rem}
+[data-testid="stSidebar"] hr{margin:.45rem 0;border-color:#283147}
+[data-testid="stSidebar"] label p{font-weight:650}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p{font-size:13px;color:#acbad6!important;line-height:1.65}
+[data-testid="stApp"] button[kind]{border-radius:12px;transition:transform .23s,box-shadow .23s}
+[data-testid="stApp"] button[kind]:hover{transform:translateY(-2px);box-shadow:0 6px 24px #75f4de14}
+[data-testid="stApp"] button[kind="primary"]{min-height:46px;background:linear-gradient(108deg,#7cf2d7,#8fdefa);border:none;color:#0c2126}
+[data-testid="stApp"] button[kind="primary"] p{font-weight:800}
+[data-testid="stApp"] [role="tab"] p{font-size:15px;font-weight:750}
+[data-testid="stApp"] [role="tablist"]{gap:28px}
+[data-testid="stApp"] h3{font-size:19px;letter-spacing:-.55px;font-weight:750;padding-top:0}
+[data-testid="stMetric"]{position:relative;overflow:hidden;border-radius:17px;padding:19px 17px 15px;background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--tone) 10%,transparent),transparent 70%),var(--surface);border:1px solid var(--line);transition:border-color .25s,transform .25s;animation:appear .48s ease-out}
+[data-testid="stMetric"]:hover{border-color:var(--tone);transform:translateY(-3px)}
+[data-testid="stMetricLabel"] p{color:#b9c6df;letter-spacing:-.2px;font-size:13px;font-weight:650}
+[data-testid="stMetricValue"]{font-size:clamp(26px,2.25vw,38px);font-weight:800;letter-spacing:-1.3px}
+@property --percent{syntax:"<percentage>";inherits:false;initial-value:0%}
+@keyframes dial{from{--percent:0%}}
+[data-testid="stMetric"]:after{content:"";position:absolute;right:16px;bottom:19px;width:36px;aspect-ratio:1;border-radius:50%;--percent:var(--amount);animation:dial 1s ease-out;background:conic-gradient(var(--tone) var(--percent),#ffffff1a 0%);mask:radial-gradient(farthest-side,transparent calc(100% - 5px),black calc(100% - 4px))}
+:is(.st-key-matrix,.st-key-classdetail,.st-key-notebook,.st-key-overlap,.st-key-questions){background:linear-gradient(135deg,#12192a,#0e1422);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
+.st-key-matrix,.st-key-classdetail{min-height:353px}
+[data-testid="stAlert"] p{font-size:14px}
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p{color:var(--muted)}
+@media(min-width:851px) and (max-width:1130px){[data-testid="stMetric"]:after{width:24px;right:9px;bottom:22px}[data-testid="stMetric"]{padding:13px 9px}}
+@media(max-width:850px){
+ [data-testid="stMainBlockContainer"]{padding-top:3.6rem}
+ [data-testid="stHorizontalBlock"]:has(>[data-testid="stColumn"] [data-testid="stMetric"]){flex-wrap:wrap}
+ [data-testid="stColumn"]:has([data-testid="stMetric"]){min-width:calc(50% - 10px)!important;flex:1 1 calc(50% - 10px)!important}
+ [data-testid="stMetric"]:after{width:24px;bottom:20px;right:12px}
+ [data-testid="stMetric"]{padding:12px}.st-key-classdetail,.st-key-matrix{min-height:0;padding:15px}
+}
+@media(prefers-reduced-motion:reduce){[data-testid="stMetric"]:after{animation:none}}
+[data-testid="stFileUploader"] section{min-height:125px;justify-content:center;background:linear-gradient(115deg,#121f30,#15192c);border:1px dashed #4c637f;border-radius:17px;transition:border-color .2s,background .2s}
+[data-testid="stFileUploader"] section:hover{border-color:#81ebd8;background:#132b36}
+[data-testid="stFileUploader"] label p{font-weight:700;font-size:16px}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"], [data-testid="stApp"] [data-testid="stCaptionContainer"] p{color:#a7b7d1}

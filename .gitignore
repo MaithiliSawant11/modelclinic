@@ -7,3 +7,4 @@ __pycache__/
 startup.log
 *.db
 *.db-*
+models/*.onnx

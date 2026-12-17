@@ -1,0 +1,78 @@
+# ModelClinic
+
+Audit a Python classification notebook and its actual train/test data. The app opens on **Upload**. Every score, finding and chat response belongs to a user-selected audit.
+
+## Run on Windows
+
+1. Use **Extract All** and open the extracted ModelClinic folder. Use 64-bit Python 3.12 with the Windows Python launcher.
+2. Double-click **Start-ModelClinic.bat**. The first setup installs dependencies over the internet. Keep the terminal open. Open the printed local address if the browser stays closed.
+3. Use **Upload** to select your notebook and CSV. Check the column choices and select **Run audit**.
+4. In **Ask ModelClinic**, choose **Offline**, **Ollama** or **Groq** in the sidebar. Use **Search cells** to inspect the evidence directly.
+
+If the window closes, type `cmd` in the folder's address bar, press Enter and run `python launch.py`. Check `startup.log` for details. Run `python3 launch.py` on macOS or Linux with Python 3.12. Stop the server with Ctrl+C.
+
+## Prepare your data
+
+Provide a UTF-8 Python notebook (up to 10 MB) and a UTF-8 CSV (up to 15 MB). Each row needs the input features, true label and a column containing either `train` or `test`. Include predicted class labels for every test row to score the model. Leave training predictions blank. Omit the prediction column entirely to audit code, overlap and the baseline alone.
+
+For a pandas experiment, run this in your own notebook after making predictions. Use the feature frames from the actual split, in the same row order as the labels and predictions. Choose column names that do not overwrite input features.
+
+```python
+import pandas as pd
+
+train_export = X_train.copy()
+train_export["target"] = list(y_train)
+train_export["partition"] = "train"
+test_export = X_test.copy()
+test_export["target"] = list(y_test)
+test_export["partition"] = "test"
+test_export["prediction"] = list(y_pred)
+pd.concat([train_export, test_export], ignore_index=True).to_csv("audit.csv", index=False)
+```
+
+- The audit reads saved Python source without executing it. The AST rule follows direct assignments from `fit_transform` into a later imported `train_test_split` call in saved cell order. It reports skipped cells separately. Check execution order, aliases and helper functions manually.
+- Overlap compares every remaining CSV field as text. Remove IDs and extra prediction columns. A match warrants checking whether the underlying records are the same.
+- The baseline always predicts the most frequent training class. Scores use the held-out rows. Balanced accuracy averages recall over observed test classes. Up to 100 distinct test/predicted classes are supported. A dash denotes an undefined metric.
+
+## AI and evidence
+
+The repository includes quantized MiniLM and fine-tuned CodeBERT. Keep the full models folder when extracting a ZIP. The app decompresses the numbered XZ parts and checks the SHA-256 of each model on first use. A local training export in models/*.onnx takes precedence. Both run locally on CPU using ONNX Runtime. On each audit, the app indexes the saved code in chunks up to 12 lines or 360 characters. The encoders read up to 192 tokens per chunk. Each result carries its audit, cell and starting line. The five highest-ranked distinct cells are available per selected audit.
+
+- **Offline** uses local retrieval and Python-generated explanations. Search supports FTS5 keywords, MiniLM cosine similarity, CodeBERT relevance for four audit topics, and a hybrid score. Scores rank candidates within a method. They are not evidence of a confirmed error.
+- **Ollama** generates explanations on the local host. Install Ollama, start it, run `ollama pull qwen3:0.6b` or `ollama pull qwen3:4b`, then select that model in the sidebar.
+- **Groq** uses `openai/gpt-oss-20b`. Enter a Groq API key in the password field or set `GROQ_API_KEY` before starting the local app. Enable sharing in the sidebar. Relevant source excerpts may contain sensitive information. Remove sensitive values from code before using hosted chat.
+- Model-assisted answers use the current question, sometimes the previous question, retrieved code and selected report facts. Recognized questions route directly to Python tools. Other questions can use model-selected tools. For preprocessing advice, Python supplies the recommendation and the model can order the supporting cells. If a request fails or returns unsupported evidence, the app displays local results. Expand **View evidence** to verify generated explanations.
+
+## History and comparison
+
+The local launcher binds to loopback. SQLite saves reports, file names, cell contents, search vectors and scores in `~/.modelclinic/history.sqlite3` for the current OS account. The app does not save raw CSV rows, chats or API keys in that database. History is shared by local browser windows running under the same account. Use **History** to reopen and delete audits. Use **Compare** on any two saved runs. Search stays within the active audit unless you explicitly add others.
+
+Direct `streamlit run app.py` uses a temporary per-session database. Keep the local persistence flag off on shared hosts. For the CLI use `python modelclinic.py --help`. Synthetic fixtures in `examples/` are for tests.
+
+## Training and verification
+
+Run these commands from the project root after installing the runtime requirements.
+
+```bash
+python -m unittest -v
+python -m training.benchmark
+```
+
+The benchmark runs on the packaged CPU models. The three synthetic holdout families contain 12 code cells each, with four queries per family. Recall@5 measures the fraction of relevant cells found among the top five for each query. The results in `training/results.json` cover this small test set only. The AST check is evaluated on the three preprocessing questions alone.
+
+| Method | Mean Recall@5 on 12 questions |
+|---|---:|
+| MiniLM | 94.44% |
+| Hybrid | 91.67% |
+| Fine-tuned CodeBERT | 68.06% |
+| FTS5 keyword search | 18.06% |
+
+The default semantic retriever is MiniLM. CodeBERT ranks cells for preprocessing leakage, data splitting, training and evaluation. Its four outputs represent issue relevance. Training used 144 synthetic cells from 12 variations of two templates. The first 11 CodeBERT layers were frozen. The final transformer layer and multi-label classification head trained for nine epochs using weighted binary cross entropy. The held-out notebooks use separate templates. Validate on real annotated notebooks before drawing broader conclusions.
+
+To rebuild the artifacts, use a separate Python 3.12 environment and a working copy. Run `python -m pip install -r training/requirements.txt`, then `python training/train.py` with internet access for base weights, and rerun the benchmark. Rebuilds create local ONNX files. Remove those local exports to use the bundled weights again. Increment VERSION in retrieval.py and rerun audits after changing model weights so indexes use the new encoders.
+
+Model sources and modifications
+
+- [Microsoft CodeBERT](https://huggingface.co/microsoft/codebert-base) at revision `3b0952feddeffad0063f274080e3c23d75e7eb39`, fine-tuned and converted to quantized ONNX. See models/CodeBERT-LICENSE.txt.
+- [MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) at revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`, exported with masked mean pooling, normalization and ONNX quantization. See models/MiniLM-LICENSE.txt.
+- The custom interface draws on [React Bits Particles](https://reactbits.dev/backgrounds/particles) and [Magic UI Border Beam](https://magicui.design/docs/components/border-beam). Manrope is bundled under the SIL Open Font License in ui/Manrope-LICENSE.txt.

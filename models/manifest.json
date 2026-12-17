@@ -1,0 +1,40 @@
+{
+  "minilm": {
+    "sha256": "d964aa46bc6e8719bbf1a490b741ff6054fa3ef33afcef499fd3e167463a3a3c",
+    "parts": [
+      "minilm.xz.00",
+      "minilm.xz.01",
+      "minilm.xz.02",
+      "minilm.xz.03",
+      "minilm.xz.04"
+    ]
+  },
+  "codebert": {
+    "sha256": "2e12d2eef2114e1a57854271f3a7f401d4817d32ea7a623fb277cbaa715d161f",
+    "parts": [
+      "codebert.xz.00",
+      "codebert.xz.01",
+      "codebert.xz.02",
+      "codebert.xz.03",
+      "codebert.xz.04",
+      "codebert.xz.05",
+      "codebert.xz.06",
+      "codebert.xz.07",
+      "codebert.xz.08",
+      "codebert.xz.09",
+      "codebert.xz.10",
+      "codebert.xz.11",
+      "codebert.xz.12",
+      "codebert.xz.13",
+      "codebert.xz.14",
+      "codebert.xz.15",
+      "codebert.xz.16",
+      "codebert.xz.17",
+      "codebert.xz.18",
+      "codebert.xz.19",
+      "codebert.xz.20",
+      "codebert.xz.21",
+      "codebert.xz.22"
+    ]
+  }
+}
