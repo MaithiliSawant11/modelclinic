@@ -13,7 +13,7 @@ If the window closes, type `cmd` in the folder's address bar, press Enter and ru
 
 ## Prepare your data
 
-Provide a UTF-8 Python notebook (up to 10 MB) and a UTF-8 CSV (up to 15 MB). Each row needs the input features, true label and a column containing either `train` or `test`. Include predicted class labels for every test row to score the model. Leave training predictions blank. Omit the prediction column entirely to audit code, overlap and the baseline alone.
+Provide a UTF-8 Python notebook (up to 10 MB) and a UTF-8 CSV (up to 15 MB). Feature and label column names are unrestricted; no example dataset or headers are required. Each row needs the input features, true class label and a column containing either `train` or `test` from the original experiment. Select these roles from your uploaded headers. Common names are suggested automatically; for unfamiliar names, choose the required fields yourself. A raw unsplit CSV does not establish the original train/test membership or model predictions. Include predicted class labels for every test row to score the model. Leave training predictions blank. Omit the prediction column entirely to audit code, overlap and the baseline alone.
 
 For a pandas experiment, run this in your own notebook after making predictions. Use the feature frames from the actual split, in the same row order as the labels and predictions. Choose column names that do not overwrite input features.
 

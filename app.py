@@ -63,6 +63,7 @@ def sidebar(runs):
         key = os.getenv("GROQ_API_KEY") if local else ""
         if not key:
             key = st.text_input("Groq API key", type="password", placeholder="gsk_…")
+            st.caption("[Create a Groq API key](https://console.groq.com/keys)")
         consent = st.checkbox("Send questions, audit evidence and matched code excerpts to Groq.")
         if not (consent and key):
             st.caption("Offline answers are active until you add a key and enable sharing.")
@@ -85,22 +86,34 @@ def upload(store):
     notebook = left.file_uploader("Python notebook", type="ipynb", max_upload_size=10)
     data = right.file_uploader("Split data", type="csv", max_upload_size=15)
     if notebook is None or data is None:
-        with st.expander("CSV format and required columns", expanded=True):
-            st.write("Include the actual train/test assignment and target label for each row. Predictions are optional and can be blank on training rows.")
-            st.code("budget,guests,success,partition,prediction\n50000,120,1,train,\n35000,80,0,test,1", language="text")
-            st.caption("The audit reads saved Python source without running the notebook. Files must use UTF-8.")
+        with st.expander("How to prepare your CSV", expanded=True):
+            st.write("Use your own classification dataset and any column names. After upload, choose the roles of your own columns.")
+            st.markdown(
+                "- **Features:** the inputs to your model (any number and names).\n"
+                "- **Actual label:** the true class of each row.\n"
+                "- **Train/test assignment:** a column containing `train` or `test` from your actual experiment.\n"
+                "- **Predicted label (optional):** your model's predicted class for each test row."
+            )
+            st.caption("A raw dataset without the original split cannot verify train/test overlap or held-out scores. Export the actual split from your experiment; see the README for an example. The notebook is read, not executed. Use UTF-8 files.")
         return
     columns = headers(data.getvalue())
+    st.write("Map columns from your uploaded CSV. Confirm the label and split choices before running.")
 
-    def select(col, label, choices, aliases):
-        default = next((i for i, name in enumerate(choices) if name and name.lower().strip() in aliases), 0)
-        return col.selectbox(label, choices, index=default, format_func=lambda x: x or "No predictions")
+    def select(col, label, choices, aliases, optional=False):
+        default = next((i for i, name in enumerate(choices) if name and name.lower().strip() in aliases),
+                       0 if optional else None)
+        return col.selectbox(label, choices, index=default,
+                             format_func=lambda x: x or "No predictions",
+                             placeholder="Choose a column")
 
     a, b, c = st.columns(3)
     target = select(a, "Actual label", columns, ["target", "success", "label", "y", "y_true"])
     split = select(b, "Partition (train / test)", [x for x in columns if x != target], ["split", "partition", "set"])
     remaining = [x for x in columns if x not in (target, split)]
-    prediction = select(c, "Predicted label", [None] + remaining, ["prediction", "predicted", "y_pred"])
+    prediction = select(c, "Predicted label", [None] + remaining, ["prediction", "predicted", "y_pred"], optional=True)
+    if target is None or split is None:
+        st.info("Select the true label and the actual train/test assignment columns to continue.")
+        return
     features = [x for x in remaining if x != prediction]
     st.caption("Overlap compares all remaining columns. Remove IDs or unused predictions from the CSV.")
     st.text(", ".join(features))

@@ -113,6 +113,28 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(app.session_state["run"], 1)
         self.assertEqual(len(app.metric), 4)
 
+    def test_arbitrary_uploaded_headers(self):
+        data = b"temperature,device type,diagnosis,cohort,model output\n21,A,healthy,train,\n22,B,fault,train,\n21,A,healthy,test,healthy\n30,C,fault,test,healthy\n"
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=25).run()
+        app.file_uploader[0].upload("custom.ipynb", SAMPLE).run()
+        app.file_uploader[1].upload("custom.csv", data, "text/csv").run()
+        def select(label):
+            return next(box for box in app.selectbox if box.label == label)
+        self.assertIsNone(select("Actual label").value)
+        self.assertIsNone(select("Partition (train / test)").value)
+        self.assertFalse(any(button.label == "Run audit" for button in app.button))
+        select("Actual label").set_value("diagnosis").run()
+        select("Partition (train / test)").set_value("cohort").run()
+        select("Predicted label").set_value("model output").run()
+        next(b for b in app.button if b.label == "Run audit").click().run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.error)
+        report = History(Path(os.environ["MODELCLINIC_HOME"]) / "history.sqlite3").load(app.session_state["run"])
+        self.assertEqual(report["inputs"], {"target": "diagnosis", "split": "cohort", "prediction": "model output"})
+        self.assertEqual(report["dataset"]["feature_match_columns"], ["temperature", "device type"])
+        self.assertEqual(report["dataset"]["test_rows_with_train_feature_match"], 1)
+        self.assertEqual(report["dataset"]["supplied_predictions"]["accuracy"], 0.5)
+
     def test_reject_duplicate_header(self):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=15).run()
         app.file_uploader[0].upload("bad.ipynb", SAMPLE).run()
