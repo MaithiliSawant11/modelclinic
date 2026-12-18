@@ -4,3 +4,4 @@ scikit-learn==1.8.0
 onnxruntime==1.23.2
 tokenizers==0.22.2
 numpy>=1.26,<3
+requests>=2.32.4,<3

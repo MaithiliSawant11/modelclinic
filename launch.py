@@ -43,12 +43,12 @@ def setup():
     marker = ENV / "installed.txt"
     requirements = (ROOT / "requirements.txt").read_bytes()
     if ready and marker.exists() and marker.read_bytes() == requirements:
-        probe = subprocess.run([str(PYTHON), "-c", "import streamlit, plotly, sklearn, onnxruntime, tokenizers"], capture_output=True)
+        probe = subprocess.run([str(PYTHON), "-c", "import streamlit, plotly, sklearn, onnxruntime, tokenizers, requests"], capture_output=True)
         if probe.returncode == 0:
             return
     log("Installing dashboard packages. Keep your internet connected during setup.")
     run([str(PYTHON), "-m", "pip", "install", "--disable-pip-version-check", "-r", "requirements.txt"])
-    run([str(PYTHON), "-c", "import streamlit, plotly, sklearn, onnxruntime, tokenizers"])
+    run([str(PYTHON), "-c", "import streamlit, plotly, sklearn, onnxruntime, tokenizers, requests"])
     marker.write_bytes(requirements)
 
 

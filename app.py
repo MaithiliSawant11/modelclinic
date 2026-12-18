@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import streamlit as st
 
 import visuals
-from assistant import SUGGESTIONS, explain
+from assistant import SUGGESTIONS, explain, check_groq_connection
 from dashboard import build_report, headers
 from retrieval import ISSUES, METHODS, VERSION, chunks_from_notebook, embed, search
 from storage import History
@@ -60,10 +60,18 @@ def sidebar(runs):
     model = "qwen3:4b"
     key = ""
     if provider == "Groq":
-        key = os.getenv("GROQ_API_KEY") if local else ""
+        key = (os.getenv("GROQ_API_KEY") or "").strip() if local else ""
+        if key:
+            st.caption("Using the API key saved on this computer.")
+            if st.checkbox("Use a different API key"):
+                key = ""
         if not key:
-            key = st.text_input("Groq API key", type="password", placeholder="gsk_…")
+            key = st.text_input("Groq API key", type="password", placeholder="gsk_…").strip()
             st.caption("[Create a Groq API key](https://console.groq.com/keys)")
+        if st.button("Test Groq connection", disabled=not key, width="stretch"):
+            with st.spinner("Sending a test greeting to Groq…"):
+                success, message = check_groq_connection(key)
+            (st.success if success else st.error)(message)
         consent = st.checkbox("Send questions, audit evidence and matched code excerpts to Groq.")
         if not (consent and key):
             st.caption("Offline answers are active until you add a key and enable sharing.")
