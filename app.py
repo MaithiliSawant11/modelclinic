@@ -16,9 +16,8 @@ from assistant import SUGGESTIONS, explain, check_groq_connection
 from dashboard import build_report, headers
 from retrieval import ISSUES, METHODS, VERSION, chunks_from_notebook, embed, search
 from storage import History
+from hosted import CloudAccounts, CloudHistory, SessionExpired
 
-st.set_page_config(page_title="ModelClinic · Audit workspace", page_icon=":material/monitor_heart:", layout="wide")
-st.markdown("<style>" + visuals.css() + (visuals.ASSETS / "app.css").read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True)
 local = os.getenv("MODELCLINIC_LOCAL") == "1"
 state = st.session_state
 
@@ -29,6 +28,8 @@ def accounts():
 
 
 def logout():
+    if "cloud" in state:
+        state.cloud.sign_out()
     # Wipe all account-specific widgets, uploads, keys, and audit state.
     for key in list(state.keys()):
         del state[key]
@@ -55,17 +56,27 @@ def authenticate(manager):
                 if mode == "Create account":
                     if password != confirm:
                         raise ValueError("Passwords don't match.")
-                    manager.create(name, email, password)
-                uid = manager.login(email, password)
+                    uid = manager.create(name, email, password)
+                    if not uid:
+                        st.info("Check your email to confirm your account, then come back and sign in.")
+                        return None
+                else:
+                    uid = manager.login(email, password)
                 if not uid:
                     st.error("Couldn't sign in. Check your credentials or wait a minute after repeated attempts.")
                 else:
-                    logout()
+                    for key in list(state.keys()):
+                        del state[key]
+                    if isinstance(manager, CloudAccounts):
+                        state.cloud = manager
                     state.account_id = uid
                     st.rerun()
             except ValueError as error:
                 st.error(str(error))
-        st.caption("Local password authentication. Email acts as your login identifier; email ownership is not verified.")
+        if isinstance(manager, CloudAccounts):
+            st.caption("Online accounts are separate from your local installation. Use a password of at least 10 characters.")
+        else:
+            st.caption("Local password authentication. Email acts as your login identifier. Email ownership is not verified.")
     return None
 
 
@@ -103,12 +114,13 @@ def sidebar(runs, profile, manager):
         st.button("New audit", icon=":material/add:", on_click=new_audit, width="stretch")
     st.caption(f"{len(runs)} saved {'audit' if len(runs)==1 else 'audits'} · " + "Private account history")
     st.divider()
-    choices = ["Offline", "Ollama", "Groq"] if local else ["Offline", "Groq"]
+    use_local = local and not isinstance(manager, CloudAccounts)
+    choices = ["Offline", "Ollama", "Groq"] if use_local else ["Offline", "Groq"]
     provider = st.selectbox("Assistant mode", choices)
     model = "qwen3:4b"
     key = ""
     if provider == "Groq":
-        key = (os.getenv("GROQ_API_KEY") or "").strip() if local else ""
+        key = (os.getenv("GROQ_API_KEY") or "").strip() if use_local else ""
         if key:
             st.caption("Using the API key saved on this computer.")
             if st.checkbox("Use a different API key"):
@@ -367,12 +379,17 @@ def comparison(store, report, others):
     st.caption("Compare model performance on the same held-out examples and target. A matching row count alone cannot establish that.")
 
 
-def main():
-    manager = accounts()
+def main(cloud_config=None):
+    if cloud_config:
+        if "cloud" not in state:
+            state.cloud = CloudAccounts(*cloud_config)
+        manager = state.cloud
+    else:
+        manager = accounts()
     profile = authenticate(manager)
     if not profile:
         return
-    store = History(manager.history_path(profile["id"]))
+    store = CloudHistory(manager, profile["id"]) if cloud_config else History(manager.history_path(profile["id"]))
     runs = store.list_runs()
     with st.sidebar:
         options = sidebar(runs, profile, manager)
@@ -406,7 +423,19 @@ def main():
         comparison(store, report, others)
 
 
-try:
-    main()
-except (ValueError, csv.Error, RecursionError, OverflowError, sqlite3.Error, OSError) as error:
-    st.error(str(error))
+
+def run_app(cloud_config=None):
+    st.set_page_config(page_title="ModelClinic · Audit workspace", page_icon=":material/monitor_heart:", layout="wide")
+    st.markdown("<style>" + visuals.css() + (visuals.ASSETS / "app.css").read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True)
+    try:
+        main(cloud_config)
+    except SessionExpired as error:
+        logout()
+        st.warning(str(error))
+        st.button("Back to sign in")
+    except (ValueError, csv.Error, RecursionError, OverflowError, sqlite3.Error, OSError) as error:
+        st.error(str(error))
+
+
+if __name__ == "__main__":
+    run_app()

@@ -51,9 +51,23 @@ Choose **Personalize assistant** to save explanation style and answer length per
 
 **Upgrade:** The older shared `~/.modelclinic/history.sqlite3` is left unchanged and is not automatically assigned to any account. Re-upload earlier audits after signup rather than silently giving potentially shared history to the first user.
 
-**Deployment scope:** This is a local portfolio version with email-as-identifier/password authentication, not a production cloud identity service. Email ownership verification, password recovery, HTTPS and a managed identity provider/storage setup are not included. Database files are not encrypted at rest; an operating-system administrator or someone with direct file access may read them. Do not expose the local Streamlit server publicly as-is. Accounts and their preferences persist on the same installation, not across devices. A local environment API key may be used by signed-in users of that local installation; sign-out clears any manually entered keys and consent.
+**Local installation.** The desktop launcher is a local portfolio version with email-as-identifier/password authentication, not a production cloud identity service. Email ownership verification, password recovery, HTTPS and a managed identity provider/storage setup are not included. Database files are not encrypted at rest; an operating-system administrator or someone with direct file access may read them. Do not expose the local Streamlit server publicly as-is. Accounts and their preferences persist on the same installation, not across devices. A local environment API key may be used by signed-in users of that local installation; sign-out clears any manually entered keys and consent.
 
 Use **Compare** or **Search cells** only within your own account. For the CLI use `python modelclinic.py --help`. Synthetic fixtures in `examples/` are for tests.
+
+## Hosted version
+
+Deploy the main branch on Streamlit Community Cloud with Python 3.12 and `cloud_app.py` as the entry point. Keep `app.py` and the Windows launcher for local use. Hosted sign-in uses Supabase Auth. Online accounts and local accounts are separate. Never upload a local database to the repository.
+
+The hosted app uses the project's public Supabase URL and publishable client identifier. Every audit and message request requires a user session. Database row policies check the authenticated user ID and enforce the same owner for each message and its parent audit. Notebook excerpts, embeddings, reports, file names and chat history persist in Supabase. Use the history view to remove a run and its conversations. The app never executes uploaded notebooks.
+
+For a fork, create a separate Supabase project and apply the SQL in `supabase/migrations`. Replace the two public values in `cloud_app.py` with that project's URL and publishable key. Never use an admin or service-role key. Set the Auth site URL to the deployed HTTPS URL. With email confirmation enabled, configure email delivery for public signup. Supabase's built-in mail service is restricted to project team addresses.
+
+Groq access on the hosted app is per session. Select Groq, enter your own key and enable sharing. Sign out on shared devices. The GitHub Actions secret is used only for verification and is never copied into the deployed app.
+
+## Check Groq
+
+The **Verify Groq** workflow needs an Actions repository secret named `GROQ_API_KEY`. Run it from the Actions tab or use `python verify_groq.py` locally with that environment variable set. The script uses a generated Wine audit, never a saved user audit. It asks four questions through the real chat path and fails if any answer falls back to the offline route. The Python example is assembled locally. Groq explains why the order matters. The check requires exactly one parseable example for the code question and none for the other three.
 
 ## Training and verification
 
