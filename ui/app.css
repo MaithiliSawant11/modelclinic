@@ -38,3 +38,151 @@
 [data-testid="stFileUploader"] section:hover{border-color:#81ebd8;background:#132b36}
 [data-testid="stFileUploader"] label p{font-weight:700;font-size:16px}
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"], [data-testid="stApp"] [data-testid="stCaptionContainer"] p{color:#a7b7d1}
+
+
+/* Glass surfaces: shared across every workspace, including native widgets. */
+:root {
+  --glass: linear-gradient(135deg, rgba(204,225,255,.115), rgba(110,145,190,.045));
+  --glass-strong: linear-gradient(135deg, rgba(113,147,184,.25), rgba(27,43,68,.56));
+  --glass-border: rgba(186,213,255,.19);
+  --glass-shadow: inset 0 1px 0 rgba(255,255,255,.095), 0 14px 38px rgba(0,0,0,.22);
+  --line: rgba(186,213,255,.19);
+  --surface: rgba(126,163,207,.075);
+  --muted: #b4c5de;
+}
+[data-testid="stApp"], [data-testid="stAppViewContainer"] {
+  background-color: #080f1c;
+  background-image: radial-gradient(ellipse at 14% 17%,#12475899 0%,transparent 43%),
+                    radial-gradient(ellipse at 88% 7%,#493078a8 0%,transparent 46%),
+                    radial-gradient(ellipse at 75% 88%,#163e656b 0%,transparent 48%);
+  background-attachment: fixed;
+}
+[data-testid="stAppViewContainer"] {background:transparent}
+[data-testid="stSidebar"] {
+  background:linear-gradient(155deg,rgba(25,46,65,.82),rgba(14,21,39,.82));
+  border-right:1px solid var(--glass-border);
+  backdrop-filter:blur(22px) saturate(120%);
+  box-shadow: 12px 0 40px rgba(0,0,0,.16);
+}
+[data-testid="stHeader"]{background:rgba(10,17,32,.25);backdrop-filter:blur(12px)}
+.mc-hero {
+  background: radial-gradient(ellipse at 76% 100%,#16859940,transparent 55%),
+              radial-gradient(ellipse at 90% 0%,#9161dd42,transparent 60%),var(--glass);
+  border:1px solid var(--glass-border);box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(18px) saturate(125%);
+}
+:is(.st-key-matrix,.st-key-classdetail,.st-key-notebook,.st-key-overlap,.st-key-questions),
+[data-testid="stMetric"], [data-testid="stExpander"] details,
+[data-testid="stFileUploader"] section, [data-testid="stDataFrame"], [data-testid="stTable"] {
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(17px) saturate(125%);
+  border-radius:18px;
+}
+[data-testid="stMetric"]{background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--tone) 20%,transparent),transparent 72%),var(--glass)}
+[data-testid="stFileUploader"] section{border-style:dashed;border-color:#a9cbeb66}
+[data-testid="stFileUploader"] section:hover{background:rgba(104,214,216,.12)}
+[data-testid="stExpander"] details summary{padding:12px 15px}
+[data-testid="stExpander"] details[open] summary{border-bottom:1px solid var(--glass-border)}
+[data-testid="stAlert"]{border:1px solid var(--glass-border);border-radius:13px;backdrop-filter:blur(12px)}
+[data-testid="stApp"] button[kind]:not([kind="primary"]) {
+  background:rgba(171,201,242,.09);border:1px solid var(--glass-border);
+}
+[data-testid="stApp"] button[kind]:not([kind="primary"]):hover{background:rgba(126,238,213,.14);border-color:#8eeed9aa}
+[data-testid="stApp"] button[kind]:focus-visible,[role="tab"]:focus-visible{outline:2px solid #a6f8e7;outline-offset:3px}
+[data-testid="stApp"] button[kind]:disabled{opacity:.48;transform:none;box-shadow:none}
+[data-testid="stApp"] :is([data-baseweb="input"],[data-baseweb="base-input"],[data-baseweb="select"] > div,[data-baseweb="textarea"]) {
+  background:rgba(9,19,34,.38);border-color:var(--glass-border);border-radius:12px;
+}
+[data-testid="stApp"] [data-baseweb="select"] > div:focus-within,
+[data-testid="stApp"] [data-baseweb="input"]:focus-within{border-color:#91e9d8}
+[data-baseweb="popover"] [role="listbox"]{background:#1b2c43;border:1px solid var(--glass-border)}
+[data-testid="stApp"] [role="tablist"]{
+  background:rgba(151,188,228,.075);border:1px solid var(--glass-border);
+  border-radius:14px;padding:3px 12px;gap:15px;overflow-x:auto;
+}
+[data-testid="stApp"] [role="tab"]{min-height:44px;padding-inline:12px}
+[data-testid="stApp"] [role="tab"][aria-selected="true"]{color:#9ff9e6}
+[data-testid="stCodeBlock"]{border:1px solid var(--glass-border);border-radius:12px;background:#101b2cad}
+.mc-table tr:hover td{background:rgba(175,200,239,.09)}
+/* Chat: spacious asymmetric bubbles and a glass composer; plain text remains safe. */
+.st-key-questions{padding:25px;max-width:100%}
+.st-key-questions [data-testid="stChatMessage"]{
+  border-radius:20px 20px 20px 5px;padding:15px 19px;
+  background:var(--glass);border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 #ffffff0c;max-width:94%;
+  backdrop-filter:blur(14px);
+}
+.st-key-questions [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]){
+  margin-left:auto;max-width:85%;background:linear-gradient(135deg,#25766d5e,#3d728e42);
+  border-color:#95f7e34c;border-radius:20px 20px 5px 20px;
+}
+.st-key-questions [data-testid="stChatMessage"] [data-testid="stText"]{
+  font-family:Manrope,sans-serif;font-size:15px;line-height:1.75;color:#f0f5ff;white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.st-key-questions [data-testid="stChatMessage"] [data-testid="stText"] *{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.st-key-questions [data-testid="stChatMessage"] [data-testid="stExpander"] details{background:#101b2c55;box-shadow:none;border-radius:12px}
+.st-key-questions [data-testid="stChatInput"]{background:rgba(17,31,49,.65);border:1px solid #b7e4f255;border-radius:17px;box-shadow:var(--glass-shadow);backdrop-filter:blur(12px)}
+.st-key-questions [data-testid="stChatInput"] textarea{font-family:Manrope,sans-serif;font-size:15px}
+.st-key-questions [data-testid="stChatInput"] button{color:#9ff9e6}
+.st-key-questions [data-testid="stChatMessageAvatarAssistant"]{background:#75ddcc26;color:#b8fff1}
+@media(max-width:650px){
+ .st-key-questions{padding:13px}
+ .st-key-questions [data-testid="stChatMessage"]{padding:12px;max-width:100%}
+ .st-key-questions [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]){max-width:95%}
+ [data-testid="stApp"] [role="tablist"]{gap:4px;padding-inline:4px}
+ [data-testid="stApp"] [role="tab"]{padding-inline:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ [data-testid="stApp"] button[kind], [data-testid="stMetric"]{transition:none}
+}
+.st-key-auth_panel{padding:30px;border:1px solid var(--glass-border);background:var(--glass);border-radius:24px;backdrop-filter:blur(20px);box-shadow:var(--glass-shadow)}
+.st-key-auth_panel [data-testid="stForm"]{border:0;padding:0;background:transparent}
+.st-key-questions [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p{line-height:1.75;font-size:15px;overflow-wrap:anywhere}
+.st-key-questions [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] h3{margin-top:10px}
+
+/* Long labels wrap inside the answer. Extra columns scroll inside the table. */
+.st-key-questions :is([data-testid="stChatMessageContent"], [data-testid="stMarkdown"], [data-testid="stMarkdownContainer"]) {
+  min-width:0;
+  max-width:100%;
+}
+.st-key-questions [data-testid="stMarkdownContainer"]:has(table) {
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+  scrollbar-color:#85bcbf55 transparent;
+}
+.st-key-questions [data-testid="stMarkdownContainer"] table {
+  display:table;
+  width:100%;
+  max-width:none;
+  border-collapse:separate;
+  border-spacing:0;
+  border:1px solid var(--glass-border);
+  border-radius:12px;
+  overflow:hidden;
+  margin: .65rem 0 1rem;
+  font-variant-numeric:tabular-nums;
+}
+.st-key-questions [data-testid="stMarkdownContainer"] :is(th,td) {
+  min-width:9rem;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  padding:.7rem .9rem;
+  vertical-align:top;
+  border:none;
+  line-height:1.55;
+  font-size:.925rem;
+}
+.st-key-questions [data-testid="stMarkdownContainer"] th {background:#83e4db16;color:#baf6ed;font-weight:750}
+.st-key-questions [data-testid="stMarkdownContainer"] td {border-top:1px solid var(--glass-border)}
+.st-key-questions [data-testid="stMarkdownContainer"] tbody tr:nth-child(even) {background:#bed6f609}
+.st-key-questions [data-testid="stMarkdownContainer"] :is(th,td) code {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:650px){
+  .st-key-questions [data-testid="stMarkdownContainer"] :is(th,td) {
+    min-width:7.25rem;padding:.55rem .625rem;font-size:.875rem;
+  }
+  .st-key-questions [data-testid="stMarkdownContainer"] table:has(th:nth-child(3)) :is(th,td) {min-width:8.5rem}
+  .st-key-questions [data-testid="stChatMessage"] {gap:.5rem}
+}

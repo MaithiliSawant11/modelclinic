@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS runs(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     created TEXT NOT NULL, notebook TEXT NOT NULL, dataset TEXT NOT NULL,
     report TEXT NOT NULL, model_version TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS messages(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    question TEXT NOT NULL, reply TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS messages_by_run ON messages(run);
 CREATE TABLE IF NOT EXISTS chunks(
     id INTEGER PRIMARY KEY,
     run INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -99,3 +104,17 @@ class History:
                 WHERE terms MATCH ? AND c.run=? ORDER BY relevance DESC, c.id
                 """, (expression, run))
             return {row["id"]: row["relevance"] for row in rows}
+
+    def add_message(self, run, question, reply):
+        with self.connection() as db:
+            db.execute("INSERT INTO messages(run,question,reply) VALUES(?,?,?)",
+                       (run, question, json.dumps(reply)))
+
+    def messages(self, run):
+        with self.connection() as db:
+            rows = db.execute("SELECT question,reply FROM messages WHERE run=? ORDER BY id", (run,))
+            return [(row["question"], json.loads(row["reply"])) for row in rows]
+
+    def clear_messages(self, run):
+        with self.connection() as db:
+            db.execute("DELETE FROM messages WHERE run=?", (run,))

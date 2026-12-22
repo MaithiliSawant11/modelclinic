@@ -3,13 +3,15 @@ import csv
 from datetime import datetime
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
-from tempfile import TemporaryDirectory
+from accounts import Accounts, STYLES, DEPTHS
 
 import streamlit as st
 
 import visuals
+from chat_format import blocks
 from assistant import SUGGESTIONS, explain, check_groq_connection
 from dashboard import build_report, headers
 from retrieval import ISSUES, METHODS, VERSION, chunks_from_notebook, embed, search
@@ -21,14 +23,50 @@ local = os.getenv("MODELCLINIC_LOCAL") == "1"
 state = st.session_state
 
 
-def database():
-    if local:
-        root = Path(os.getenv("MODELCLINIC_HOME", str(Path.home() / ".modelclinic")))
-    else:
-        if "directory" not in state:
-            state.directory = TemporaryDirectory(prefix="modelclinic-")
-        root = Path(state.directory.name)
-    return History(root / "history.sqlite3")
+def accounts():
+    root = Path(os.getenv("MODELCLINIC_HOME", str(Path.home() / ".modelclinic")))
+    return Accounts(root)
+
+
+def logout():
+    # Wipe all account-specific widgets, uploads, keys, and audit state.
+    for key in list(state.keys()):
+        del state[key]
+
+
+def authenticate(manager):
+    profile = manager.profile(state.get("account_id"))
+    if profile:
+        return profile
+    st.html(visuals.BRAND)
+    _, main, _ = st.columns([1, 2, 1])
+    with main, st.container(key="auth_panel"):
+        st.title("Your private workspace")
+        st.caption("Sign in to keep your audits, conversations and assistant preferences together.")
+        mode = st.radio("Account", ["Sign in", "Create account"], horizontal=True)
+        with st.form("auth_form", clear_on_submit=True):
+            name = st.text_input("Full name", max_chars=80) if mode == "Create account" else ""
+            email = st.text_input("Email", max_chars=254)
+            password = st.text_input("Password", type="password", max_chars=256)
+            confirm = st.text_input("Confirm password", type="password", max_chars=256) if mode == "Create account" else ""
+            submitted = st.form_submit_button(mode, type="primary", width="stretch")
+        if submitted:
+            try:
+                if mode == "Create account":
+                    if password != confirm:
+                        raise ValueError("Passwords don't match.")
+                    manager.create(name, email, password)
+                uid = manager.login(email, password)
+                if not uid:
+                    st.error("Couldn't sign in. Check your credentials or wait a minute after repeated attempts.")
+                else:
+                    logout()
+                    state.account_id = uid
+                    st.rerun()
+            except ValueError as error:
+                st.error(str(error))
+        st.caption("Local password authentication. Email acts as your login identifier; email ownership is not verified.")
+    return None
 
 
 def reset():
@@ -48,12 +86,22 @@ def activate(run):
             state.pop(key, None)
 
 
-def sidebar(runs):
+def sidebar(runs, profile, manager):
     st.html(visuals.BRAND)
+    st.text("Welcome, " + profile["name"])
+    st.caption("Your private account")
+    st.button("Sign out", on_click=logout, width="stretch")
+    with st.expander("Personalize assistant"):
+        with st.form("preferences"):
+            style = st.selectbox("Explanation style", STYLES, index=STYLES.index(profile["style"]))
+            depth = st.selectbox("Answer length", DEPTHS, index=DEPTHS.index(profile["depth"]))
+            if st.form_submit_button("Save preferences"):
+                manager.preferences(profile["id"], style, depth)
+                st.rerun()
     st.radio("Workspace", ["Upload", "History"], key="workspace", on_change=reset)
     if state.get("run") or state.workspace == "History":
         st.button("New audit", icon=":material/add:", on_click=new_audit, width="stretch")
-    st.caption(f"{len(runs)} saved {'audit' if len(runs)==1 else 'audits'} · " + ("Local SQLite" if local else "This session"))
+    st.caption(f"{len(runs)} saved {'audit' if len(runs)==1 else 'audits'} · " + "Private account history")
     st.divider()
     choices = ["Offline", "Ollama", "Groq"] if local else ["Offline", "Groq"]
     provider = st.selectbox("Assistant mode", choices)
@@ -72,7 +120,7 @@ def sidebar(runs):
             with st.spinner("Sending a test greeting to Groq…"):
                 success, message = check_groq_connection(key)
             (st.success if success else st.error)(message)
-        consent = st.checkbox("Send questions, audit evidence and matched code excerpts to Groq.")
+        consent = st.checkbox("Send questions, recent conversation, preferences, audit evidence and matched code excerpts to Groq.")
         if not (consent and key):
             st.caption("Offline answers are active until you add a key and enable sharing.")
             provider = "Offline"
@@ -81,9 +129,9 @@ def sidebar(runs):
         st.caption("Start Ollama and install the selected model once.")
         st.code("ollama pull " + model, language=None)
     else:
-        st.caption("Local search and report-based answers. Choose Ollama or Groq for generated explanations.")
+        st.caption("Works without an API key. Answers are based on your audit and its notebook.")
     with st.expander("What gets saved?"):
-        st.write("Each audit stores its report, filenames, notebook code and search index. The CSV rows stay out of the database.")
+        st.write("Your account stores reports, filenames, notebook code, search index and audit conversations. Raw CSV rows and API keys are not saved in the account database.")
         st.write("Delete an audit from History to remove its report and indexed cells.")
     return provider, key, model
 
@@ -217,29 +265,57 @@ def references(matches):
         st.code(row["source"], language="python", wrap_lines=True)
 
 
-def questions(report, store, options):
-    history = state.setdefault("chat", [])
+def render_answer(body):
+    for kind, part in blocks(body):
+        if kind != "markdown":
+            st.code(part, language=kind if kind in {"python", "sql", "json", "bash"} else None,
+                    wrap_lines=True)
+        else:
+            # Strip markdown link/image syntax and HTML tags before displaying model prose.
+            part = re.sub(r"!?\[([^\]\n]*)\]\([^\n)]*\)", r"\1", part)
+            part = part.replace("<", "&lt;").replace(">", "&gt;").replace("[", "\\[").replace("]", "\\]")
+            st.markdown(part.strip(), unsafe_allow_html=False)
+
+
+def questions(report, store, options, profile):
+    history = store.messages(state.run)
+    if history and st.button("Clear conversation", key="clear_chat"):
+        store.clear_messages(state.run)
+        st.rerun()
+    st.caption("Ask in your own words. I'll explain what your results mean and help you decide what to check next.")
     question = None
     for col, suggestion in zip(st.columns(3), SUGGESTIONS):
         if col.button(suggestion, width="stretch"):
             question = suggestion
-    messages = st.container()
-    question = st.chat_input("Ask about a score, a line of code or a potential issue", max_chars=600) or question
-    if question:
-        with st.spinner("Retrieving evidence from this audit…"):
-            previous = history[-1][0] if history and history[-1][1]["route"].startswith(options[0]) else ""
-            reply = explain(report, question, store, state.run, *options, previous=previous)
-            history.append((question, reply))
+    messages = st.container(key="conversation")
+    question = st.chat_input("What's on your mind about this model?", max_chars=600) or question
+    if question and question.strip():
+        with st.spinner("Looking at your audit…"):
+            previous = history[-1][0] if history else ""
+            reply = explain(report, question.strip(), store, state.run, *options, previous=previous, conversation=history[-4:] if options[0] != "Offline" else [], preferences={"style":profile["style"], "depth":profile["depth"]})
+            store.add_message(state.run, question.strip(), reply)
+            history.append((question.strip(), reply))
     with messages:
-        for prompt, reply in history[-10:]:
+        if not history:
+            with st.chat_message("assistant", avatar=":material/monitor_heart:"):
+                st.text("Hi " + profile["name"] + "! I'm your ModelClinic assistant. I can help you make sense of your scores, spot possible mistakes, and work out what to improve. Where would you like to start?")
+        show_all = len(history) > 10 and st.checkbox("Show earlier messages", key="show_all_chat")
+        for prompt, reply in (history if show_all else history[-10:]):
             st.chat_message("user").text(prompt)
-            with st.chat_message("assistant"):
-                st.text(reply["text"])
-                st.caption(reply["route"])
-                if reply["facts"] or reply["refs"]:
-                    with st.expander("View evidence"):
-                        if reply["facts"]:
-                            st.text(reply["facts"])
+            with st.chat_message("assistant", avatar=":material/monitor_heart:"):
+                render_answer(reply["text"])
+                if "Offline" in reply["route"] and reply["route"] != "Offline":
+                    reason = reply.get("detail") or "The original request did not record a specific reason."
+                    st.caption(f"{reason} Showing the local audit answer.")
+                with st.expander("Sources & technical details"):
+                    st.caption(reply["route"])
+                    if reply.get("detail") and "Offline" not in reply["route"]:
+                        st.caption(reply["detail"])
+                    if reply["facts"]:
+                        st.text(reply["facts"])
+                    else:
+                        st.caption("Answer is based on the current audit rules.")
+                    if reply["refs"]:
                         references(reply["refs"])
 
 
@@ -292,10 +368,14 @@ def comparison(store, report, others):
 
 
 def main():
-    store = database()
+    manager = accounts()
+    profile = authenticate(manager)
+    if not profile:
+        return
+    store = History(manager.history_path(profile["id"]))
     runs = store.list_runs()
     with st.sidebar:
-        options = sidebar(runs)
+        options = sidebar(runs, profile, manager)
     if state.workspace == "History":
         saved(store, runs)
     elif not state.get("run"):
@@ -319,7 +399,7 @@ def main():
                            "application/json", icon=":material/download:")
     with chat, st.container(key="questions"):
         st.subheader("Ask about this audit")
-        questions(report, store, options)
+        questions(report, store, options, profile)
     with find:
         explorer(store, others)
     with compare:

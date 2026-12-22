@@ -1,12 +1,12 @@
 # ModelClinic
 
-Audit a Python classification notebook and its actual train/test data. The app opens on **Upload**. Every score, finding and chat response belongs to a user-selected audit.
+Audit a Python classification notebook and its actual train/test data. The app opens on a private account sign-in or signup screen. Every score, finding and chat response belongs to a user-selected audit.
 
 ## Run on Windows
 
 1. Use **Extract All** and open the extracted ModelClinic folder. Use 64-bit Python 3.12 with the Windows Python launcher.
 2. Double-click **Start-ModelClinic.bat**. The first setup installs dependencies over the internet. Keep the terminal open. Open the printed local address if the browser stays closed.
-3. Use **Upload** to select your notebook and CSV. Check the column choices and select **Run audit**.
+3. Create an account (name, email, password) or sign in. Use **Upload** to select your notebook and CSV. Check the column choices and select **Run audit**.
 4. In **Ask ModelClinic**, choose **Offline**, **Ollama** or **Groq** in the sidebar. Use **Search cells** to inspect the evidence directly.
 
 If the window closes, type `cmd` in the folder's address bar, press Enter and run `python launch.py`. Check `startup.log` for details. Run `python3 launch.py` on macOS or Linux with Python 3.12. Stop the server with Ctrl+C.
@@ -41,13 +41,19 @@ The repository includes quantized MiniLM and fine-tuned CodeBERT. Keep the full 
 - **Offline** uses local retrieval and Python-generated explanations. Search supports FTS5 keywords, MiniLM cosine similarity, CodeBERT relevance for four audit topics, and a hybrid score. Scores rank candidates within a method. They are not evidence of a confirmed error.
 - **Ollama** generates explanations on the local host. Install Ollama, start it, run `ollama pull qwen3:0.6b` or `ollama pull qwen3:4b`, then select that model in the sidebar.
 - **Groq** uses `openai/gpt-oss-20b`. Enter a Groq API key in the password field or set `GROQ_API_KEY` before starting the local app. Use **Test Groq connection** to check the active key with a fixed greeting (no audit data). If your saved key is stale, select **Use a different API key**. Enable sharing in the sidebar to send audit evidence. Relevant source excerpts may contain sensitive information. Remove sensitive values from code before using hosted chat.
-- Model-assisted answers use the current question, sometimes the previous question, retrieved code and selected report facts. Recognized questions route directly to Python tools. Other questions can use model-selected tools. For preprocessing advice, Python supplies the recommendation and the model can order the supporting cells. If a request fails or returns unsupported evidence, the app displays local results. Expand **View evidence** to verify generated explanations.
+- Model-assisted answers use the current question, sometimes the previous question, retrieved code and selected report facts. Recognized questions route directly to Python tools. Other questions can use model-selected tools. Groq generates conversational answers, including preprocessing guidance, using the audit facts, relevant code and up to four recent turns from the same audit. The app retains a verified training-only preprocessing rule and checks cited cells and percentages; those checks reduce but cannot eliminate hallucinations. Code examples are illustrative and are not executed. If an answer fails a content check, ModelClinic requests one revision. Transport failures and HTTP errors go directly to the local audit. The source panel identifies the reason without recording credentials or discarded model output. When you request a preprocessing correction, the app can include a local numeric Python example even if the provider is unavailable. Check the example against your transformer and split settings before using it. Chat starts with plain-language guidance, explains technical terms and suggests practical fixes. Expand **Sources & technical details** to see the original audit facts, code excerpts and provider status. The new translucent glass theme is shared by the upload, report, history, search, comparison and chat screens.
 
 ## History and comparison
 
-The local launcher binds to loopback. SQLite saves reports, file names, cell contents, search vectors and scores in `~/.modelclinic/history.sqlite3` for the current OS account. The app does not save raw CSV rows, chats or API keys in that database. History is shared by local browser windows running under the same account. Use **History** to reopen and delete audits. Use **Compare** on any two saved runs. Search stays within the active audit unless you explicitly add others.
+The local launcher binds to loopback. SQLite saves account profiles and salted password hashes in `~/.modelclinic/accounts.sqlite3`; each account receives a separate server-selected `users/<random-id>/history.sqlite3` for reports, filenames, notebook excerpts, search vectors, scores and conversations. Users cannot select a different account database from the interface. The raw CSV rows and API keys are not stored in the account database. Use Sign out on shared computers. The sign-in session expires when the Streamlit session ends; sign in again to retrieve your data.
 
-Direct `streamlit run app.py` uses a temporary per-session database. Keep the local persistence flag off on shared hosts. For the CLI use `python modelclinic.py --help`. Synthetic fixtures in `examples/` are for tests.
+Choose **Personalize assistant** to save explanation style and answer length per account. Clear a conversation or delete an audit from History to remove its associated conversation and evidence. Only the selected audit's recent conversation, preferences and evidence are provided to Groq after explicit consent; name/email/password are not included as profile fields. Notebook code or questions can themselves contain sensitive information.
+
+**Upgrade:** The older shared `~/.modelclinic/history.sqlite3` is left unchanged and is not automatically assigned to any account. Re-upload earlier audits after signup rather than silently giving potentially shared history to the first user.
+
+**Deployment scope:** This is a local portfolio version with email-as-identifier/password authentication, not a production cloud identity service. Email ownership verification, password recovery, HTTPS and a managed identity provider/storage setup are not included. Database files are not encrypted at rest; an operating-system administrator or someone with direct file access may read them. Do not expose the local Streamlit server publicly as-is. Accounts and their preferences persist on the same installation, not across devices. A local environment API key may be used by signed-in users of that local installation; sign-out clears any manually entered keys and consent.
+
+Use **Compare** or **Search cells** only within your own account. For the CLI use `python modelclinic.py --help`. Synthetic fixtures in `examples/` are for tests.
 
 ## Training and verification
 
