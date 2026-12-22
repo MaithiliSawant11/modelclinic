@@ -119,7 +119,7 @@ def keyword_choice(question):
     return None
 
 
-def request_model(messages, provider, key, model, tools=None):
+def request_model(messages, provider, key, model, tools=None, *, explanation_only=False):
     if provider == "Groq":
         url = "https://api.groq.com/openai/v1/chat/completions"
         headers = {"Authorization": "Bearer " + (key or os.getenv("GROQ_API_KEY", "")).strip(),
@@ -128,13 +128,31 @@ def request_model(messages, provider, key, model, tools=None):
                    "max_completion_tokens": 1500, "reasoning_effort": "low", "messages": messages}
         if tools:
             payload["tools"] = tools
+        if explanation_only:
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "correction_reason", "strict": True,
+                "schema": {"type": "object", "additionalProperties": False,
+                           "properties": {"explanation": {"type": "string"}},
+                           "required": ["explanation"]}}}
         # Use a standard HTTPS client for Groq instead of urllib's default transport.
         # Don't forward credentials on redirects or log requests/response bodies.
         response = requests.post(url, json=payload, headers=headers, timeout=(10, 70),
                                  allow_redirects=False)
         if not 200 <= response.status_code < 300:
             raise HTTPError(url, response.status_code, "Groq request rejected", {}, None)
-        return response.json()["choices"][0]["message"]
+        choice = response.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            return {"content": ""}
+        message = choice["message"]
+        if explanation_only:
+            try:
+                parsed = json.loads(message["content"])
+                if isinstance(parsed, dict) and set(parsed) == {"explanation"}:
+                    return {"content": parsed["explanation"]}
+            except (ValueError, KeyError, TypeError):
+                pass
+            return {"content": ""}
+        return message
     url = "http://127.0.0.1:11434/v1/chat/completions"
     payload = {"model": model, "temperature": 0, "max_tokens": 900, "messages": messages}
     if tools:
@@ -295,6 +313,23 @@ def validate_answer(message, refs, evidence, guarded, findings):
         if not re.search(r"\b(?:train(?:ing)?|split(?:ting)?|X_train)\b", text, re.I):
             raise AnswerCheckError("The answer omitted the flagged training and test split.")
     return text
+
+
+def check_prose(text, *, correction=False):
+    """Reject additional examples, including unfenced assignments and calls."""
+    if re.search(r"```|~~~|\b[XY]_original\b|(?<![=<>!])=(?!=)|"
+                 r"\b(?:fit|fit_transform|transform|train_test_split|StandardScaler)\s*\(|"
+                 r"(?im:^\s*(?:from \w+ import |import |def |class \w+:|print\())", text):
+        raise AnswerCheckError("The explanation included extra code. Please use plain words only.")
+    if correction:
+        if len(text) > 700 or re.search(r"[`_{};]|\w+\(", text):
+            raise AnswerCheckError("Give a short explanation in plain words without Python or markup.")
+        if not re.search(r"\btrain(?:ing)?\b", text, re.I) or not re.search(
+                r"\b(?:test(?:ing)?|unseen|held.out)\b", text, re.I):
+            raise AnswerCheckError("Explain why the training and test examples must stay separate.")
+    if re.search(r"\b(?:just|simply|only) memori[sz]|\bcan always predict correctly|"
+                 r"\bwill (?:likely )?perform worse\b|\bguarantees? (?:a )?lower (?:score|accuracy)", text, re.I):
+        raise AnswerCheckError("Explain the risk without assuming memorization or a future score.")
 
 
 def explain(report, question, history, run, provider="Offline", key="", model="qwen3:4b", previous="", conversation=None, preferences=None):
@@ -459,20 +494,31 @@ def explain(report, question, history, run, provider="Offline", key="", model="q
                 "Preserve any accuracy-trustworthiness caveats from the audit. A search result alone does not prove an issue. Never recommend fitting on test data. When an explicit repetition expression is supplied, explain how to avoid splitting copies across partitions. Say when evidence is missing. /no_think")},
             {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
         ]
+        prose_only = bool(correction or ((fix or summary or topic == "scores") and not code_requested))
         if correction:
+            # Never feed a code request, a previous sample or notebook text into this task.
+            messages = [
+                {"role": "system", "content": (
+                    "Write one or two short sentences in everyday English. Explain why learning settings "
+                    "only from training examples keeps the test fair. Mention both training and test data. "
+                    "Use only prose. No code, examples, markup, numbers or predictions about scores. /no_think")},
+                {"role": "user", "content": json.dumps({
+                    "finding": "Data preparation learned settings before the train and test split.",
+                    "style": context["preferences"].get("style", "Beginner friendly")})}]
+        elif prose_only:
             messages[0]["content"] += (
-                " The app will show a fixed local Python correction after your answer. "
-                "Give one short explanation of why it works. Mention training-only preprocessing. "
-                "Do not generate code, repeat the instructions or offer to supply a snippet.")
+                " For this question use plain language only. Do not include Python, variable names, "
+                "assignments or code blocks. Matching inputs do not prove memorization. "
+                "When there are copies, tell the reader to reload the original data and skip repetition.")
         guarded = topic in {"preprocessing", "summary"} or fix or bool(re.search(r"split|fit|leak|transform|imput|scal", question, re.I))
         findings = report["notebook"]["findings"]
         try:
             for attempt in range(2):
-                message = request_model(messages, provider, key, model)
+                message = request_model(messages, provider, key, model, explanation_only=bool(correction))
                 try:
                     generated = validate_answer(message, refs, response + "\n" + context_facts, guarded, findings)
-                    if correction and ("```" in generated or "fit_transform(" in generated):
-                        raise AnswerCheckError("The answer included a second, unverified code sample.")
+                    if prose_only:
+                        check_prose(generated, correction=bool(correction))
                     break
                 except AnswerCheckError as problem:
                     if attempt:
