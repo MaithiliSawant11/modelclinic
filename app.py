@@ -9,6 +9,7 @@ import sqlite3
 from accounts import Accounts, STYLES, DEPTHS
 
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
 import visuals
 from chat_format import blocks
@@ -20,6 +21,15 @@ from hosted import CloudAccounts, CloudHistory, SessionExpired
 
 local = os.getenv("MODELCLINIC_LOCAL") == "1"
 state = st.session_state
+
+
+def hosted_groq_key():
+    """Read the operator's secret only on the server. Never use a widget or session state."""
+    try:
+        value = st.secrets.get("GROQ_API_KEY", "")
+    except (StreamlitSecretNotFoundError, FileNotFoundError):
+        value = ""
+    return value.strip() if isinstance(value, str) else ""
 
 
 def accounts():
@@ -44,6 +54,8 @@ def authenticate(manager):
     with main, st.container(key="auth_panel"):
         st.title("Your private workspace")
         st.caption("Sign in to keep your audits, conversations and assistant preferences together.")
+        if isinstance(manager, CloudAccounts) and hosted_groq_key():
+            st.caption("You can turn on AI explanations in chat after signing in.")
         mode = st.radio("Account", ["Sign in", "Create account"], horizontal=True)
         with st.form("auth_form", clear_on_submit=True):
             name = st.text_input("Full name", max_chars=80) if mode == "Create account" else ""
@@ -114,7 +126,16 @@ def sidebar(runs, profile, manager):
         st.button("New audit", icon=":material/add:", on_click=new_audit, width="stretch")
     st.caption(f"{len(runs)} saved {'audit' if len(runs)==1 else 'audits'} · " + "Private account history")
     st.divider()
-    use_local = local and not isinstance(manager, CloudAccounts)
+    if isinstance(manager, CloudAccounts):
+        with st.expander("What gets saved?"):
+            st.write("Your account stores your reports, notebook excerpts, search index and conversations. "
+                     "Raw CSV rows are not saved. Deleting an audit also deletes its conversation.")
+        return None
+    return local_options()
+
+
+def local_options():
+    use_local = local
     choices = ["Offline", "Ollama", "Groq"] if use_local else ["Offline", "Groq"]
     provider = st.selectbox("Assistant mode", choices)
     model = "qwen3:4b"
@@ -289,7 +310,42 @@ def render_answer(body):
             st.markdown(part.strip(), unsafe_allow_html=False)
 
 
+def hosted_options(store):
+    """Ask before sharing any part of the signed-in user's current audit."""
+    key = hosted_groq_key()
+    offline = ("Offline", "", "")
+    if not key:
+        st.caption("AI is temporarily unavailable. You can still ask questions about your audit.")
+        return offline, None
+    st.caption("AI uses Groq. If you turn it on, your questions, recent chat, preferences, "
+               "audit findings and relevant notebook code may be sent to Groq. Leave it off to keep answers local.")
+    consent = st.toggle("Use AI for my answers", key="allow_groq", value=False)
+    if not consent:
+        return offline, None
+
+    counter = st.empty()
+
+    def update(remaining):
+        if remaining is None:
+            counter.caption("AI is temporarily unavailable. Your audit can still answer questions.")
+        elif remaining <= 0:
+            counter.caption("Daily AI limit reached. Local answers are available until midnight IST.")
+        else:
+            counter.caption(f"{remaining} of 10 AI questions left today · Resets at midnight IST")
+
+    def reserve():
+        left = store.ai_quota(consume=True)
+        update(left)
+        return left
+
+    update(store.ai_quota())
+    return ("Groq", key, ""), reserve
+
+
 def questions(report, store, options, profile):
+    reserve = None
+    if isinstance(store, CloudHistory):
+        options, reserve = hosted_options(store)
     history = store.messages(state.run)
     if history and st.button("Clear conversation", key="clear_chat"):
         store.clear_messages(state.run)
@@ -304,7 +360,10 @@ def questions(report, store, options, profile):
     if question and question.strip():
         with st.spinner("Looking at your audit…"):
             previous = history[-1][0] if history else ""
-            reply = explain(report, question.strip(), store, state.run, *options, previous=previous, conversation=history[-4:] if options[0] != "Offline" else [], preferences={"style":profile["style"], "depth":profile["depth"]})
+            reply = explain(report, question.strip(), store, state.run, *options, previous=previous,
+                            conversation=history[-4:] if options[0] != "Offline" else [],
+                            preferences={"style":profile["style"], "depth":profile["depth"]},
+                            reserve_question=reserve)
             store.add_message(state.run, question.strip(), reply)
             history.append((question.strip(), reply))
     with messages:

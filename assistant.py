@@ -332,7 +332,8 @@ def check_prose(text, *, correction=False):
         raise AnswerCheckError("Explain the risk without assuming memorization or a future score.")
 
 
-def explain(report, question, history, run, provider="Offline", key="", model="qwen3:4b", previous="", conversation=None, preferences=None):
+def explain(report, question, history, run, provider="Offline", key="", model="qwen3:4b",
+            previous="", conversation=None, preferences=None, *, reserve_question=None):
     """The server chooses the run. No model-supplied paths, SQL or code are executed."""
     if re.fullmatch(r"\s*(hi|hello|hey|good morning|good evening)[!.\s]*", question, re.I):
         return {"text": "Hey! I'm here to help you understand this audit. Ask me about your model's results, whether you can trust them, or what to fix next.", "facts": "", "route": "Offline", "refs": []}
@@ -349,10 +350,25 @@ def explain(report, question, history, run, provider="Offline", key="", model="q
     generate = provider in {"Ollama", "Groq"}
     status = provider
     detail = ""
+    # Count one submitted AI question before any provider call. A tool selection
+    # or a revision of the same answer must not consume a second question.
+    if provider == "Groq" and reserve_question is not None:
+        remaining = reserve_question() if key else None
+        if remaining is None or remaining < 0:
+            generate = False
+            status = "AI allowance · Offline"
+            detail = ("You've used today's 10 AI questions. They reset at midnight IST."
+                      if remaining == -1 else "AI is temporarily unavailable.")
     if generate and not topic:
         try:
             selected = route_question(lookup, provider, key, model)
             topic = topic or selected
+        except HTTPError as error:
+            if error.code in (401, 403, 429):
+                generate = False
+                status = f"{provider} HTTP {error.code} · Offline"
+                detail = ("The shared AI limit was reached. Try again later."
+                          if error.code == 429 else "AI is temporarily unavailable.")
         except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
             # Older models can generate text without supporting the tools parameter.
             pass
@@ -558,8 +574,9 @@ def explain(report, question, history, run, provider="Offline", key="", model="q
             detail = str(error)
         except HTTPError as error:
             status = f"{provider} HTTP {error.code} · Offline"
-            detail = {401:"Check the active API key.",403:"The provider refused access.",
-                      429:"The provider’s rate limit was reached. Try again later."}.get(
+            detail = {401:"AI is temporarily unavailable." if reserve_question else "Check the active API key.",
+                      403:"The provider refused access.",
+                      429:"The AI limit was reached. Try again later."}.get(
                           error.code, "The provider returned an HTTP error.")
         except (TimeoutError, requests.exceptions.Timeout):
             status = f"{provider} timeout · Offline"

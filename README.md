@@ -34,7 +34,7 @@ pd.concat([train_export, test_export], ignore_index=True).to_csv("audit.csv", in
 - Overlap compares every remaining CSV field as text. Remove IDs and extra prediction columns. A match warrants checking whether the underlying records are the same.
 - The baseline always predicts the most frequent training class. Scores use the held-out rows. Balanced accuracy averages recall over observed test classes. Up to 100 distinct test/predicted classes are supported. A dash denotes an undefined metric.
 
-## AI and evidence
+## Local AI settings and evidence
 
 The repository includes quantized MiniLM and fine-tuned CodeBERT. Keep the full models folder when extracting a ZIP. The app decompresses the numbered XZ parts and checks the SHA-256 of each model on first use. A local training export in models/*.onnx takes precedence. Both run locally on CPU using ONNX Runtime. On each audit, the app indexes the saved code in chunks up to 12 lines or 360 characters. The encoders read up to 192 tokens per chunk. Each result carries its audit, cell and starting line. The five highest-ranked distinct cells are available per selected audit.
 
@@ -63,7 +63,13 @@ The hosted app uses the project's public Supabase URL and publishable client ide
 
 For a fork, create a separate Supabase project and apply the SQL in `supabase/migrations`. Replace the two public values in `cloud_app.py` with that project's URL and publishable key. Never use an admin or service-role key. Set the Auth site URL to the deployed HTTPS URL. With email confirmation enabled, configure email delivery for public signup. Supabase's built-in mail service is restricted to project team addresses.
 
-Groq access on the hosted app is per session. Select Groq, enter your own key and enable sharing. Sign out on shared devices. The GitHub Actions secret is used only for verification and is never copied into the deployed app.
+### Shared AI for signed-in users
+
+In Streamlit Community Cloud, open the app's **Settings → Secrets**. Set the top-level TOML value `GROQ_API_KEY = "YOUR_GROQ_KEY"` with a dedicated server key, then save. Keep the provider account on its free plan for a free-only deployment. Never commit the secret. The GitHub Actions secret of the same name is separate and only used for verification. Apply both migrations in order before enabling hosted AI.
+
+Sign in, open an audit and choose **Ask ModelClinic → Use AI for my answers**. The switch starts off. Enabling it allows the app to share the question, up to four recent turns from that audit, preferences, selected findings and relevant code with Groq. Switch it off to use local answers. Sign out on shared devices.
+
+Each account can submit 10 AI questions per day across tabs and devices. The counter resets at midnight in India (Asia/Kolkata). Supabase checks the signed-in user and reserves one question before contacting Groq. A submitted question counts even if the provider fails. Greetings, thanks and local questions are free. Tool selection and retries for the same question count once against the personal limit, but each provider call uses part of the shared Groq quota. The app falls back to local answers when the key is missing, the counter cannot be checked or either limit is reached. The counter stores only a user ID, day and count, independent of saved history.
 
 ## Check Groq
 

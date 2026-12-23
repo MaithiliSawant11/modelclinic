@@ -115,6 +115,21 @@ class CloudHistory:
         return self.account._send(method, "/rest/v1/mc_" + table, data=data, params=filters,
                                   returning=method == "POST" and table == "audits")
 
+    def ai_quota(self, *, consume=False):
+        """Remaining questions, -1 on denial, or None when usage cannot be verified."""
+        if not self.account.profile(self.uid):
+            raise SessionExpired("Sign in first.")
+        try:
+            remaining = self.account._send("POST", "/rest/v1/rpc/mc_ai_quota",
+                                           data={"consume": consume})
+        except SessionExpired:
+            raise
+        except ValueError:
+            return None
+        if type(remaining) is int and (-1 if consume else 0) <= remaining <= 10:
+            return remaining
+        return None
+
     def save(self, notebook, dataset, report, chunks, version):
         stored = []
         for i, chunk in enumerate(chunks, 1):
